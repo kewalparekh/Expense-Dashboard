@@ -17,9 +17,9 @@ module.exports = async (req, res) => {
     const creds = JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '');
     const auth = new google.auth.GoogleAuth({ credentials: creds, scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'] });
     const sheets = google.sheets({ version: 'v4', auth });
-    const tab = process.env.SHEET_TAB || 'Transactions';
+    const tab = (process.env.SHEET_TAB || 'Transactions').trim();
     const r = await sheets.spreadsheets.values.get({
-      spreadsheetId: process.env.SHEET_ID,
+      spreadsheetId: (process.env.SHEET_ID || '').trim(),
       range: "'" + tab.replace(/'/g, "''") + "'",
       valueRenderOption: 'UNFORMATTED_VALUE',
       dateTimeRenderOption: 'SERIAL_NUMBER'

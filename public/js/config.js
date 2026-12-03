@@ -2,8 +2,11 @@
 export const CONFIG = {
   locale: 'en-CA',
   currency: 'CAD',
-  defaultMonths: 12,                              // months shown when the page first opens
-  excludeTypes: /income|deposit|salary|transfer/i, // rows whose "Type" column matches are ignored
-  colors: ['#0f6b66','#d98e04','#6b4fbb','#c2410c','#2a78c2','#7a8f1e','#b83280','#4b5d67','#9aa9ad'],
-  maxLegend: 9
+  income: '#14b8a6',
+  expense: '#fb7185',
+  colors: ['#6366f1', '#14b8a6', '#f59e0b', '#fb7185', '#0ea5e9', '#a78bfa', '#84cc16', '#ec4899', '#94a3b8'],
+  yearColors: ['#cbd5e1', '#38bdf8', '#6366f1'],        // oldest to newest year in the utilities charts
+  utilities: { category: /utilit/i, items: [{ name: 'Gas', re: /gas/i }, { name: 'Electricity', re: /electric|hydro|power/i }] },
+  activeDays: { monthly: 45, quarterly: 105, yearly: 386 }, // a recurring item counts as current if charged this recently
+  ignoreTypes: /transfer/i                                  // Type values that are left out completely
 };

@@ -1,6 +1,6 @@
 # Expense dashboard
 
-A one-page dashboard (works on phone and desktop) that reads your transactions from a Google Sheet.
+A three-page dashboard (Overview, Income, Expenses; works on phone and desktop) that reads your transactions from a Google Sheet.
 
 ```
 Google Sheet  ->  Vercel serverless function (/api/transactions)  ->  dashboard page
@@ -17,7 +17,9 @@ The Google key stays on Vercel's servers. The page is protected by an access key
 | `public/css/style.css` | Look and mobile layout |
 | `public/js/config.js` | Currency, language, how many months to show, colours |
 | `public/js/parse.js` | Understands your sheet columns |
-| `public/js/render.js` | Draws stats, chart, tables |
+| `public/js/calc.js` | Averages, forecast, recurring items |
+| `public/js/charts.js` | The line, bar and donut charts |
+| `public/js/render.js` | The three pages |
 | `public/js/main.js` | Filters, drill-down, login |
 
 ---
@@ -28,7 +30,9 @@ The Google key stays on Vercel's servers. The page is protected by an access key
 2. Rename the bottom tab to `Transactions`.
 3. In row 1 type these headers: `Date`, `Description`, `Amount`, `Category`, `Subcategory`.
 4. Add any extra columns you like to the right (for example `Account`, `Paid by`, `Tag`). Each one automatically becomes a filter and a "Group by" choice.
-5. Optional column `Type`: rows with Income, Deposit, Salary or Transfer are left out.
+5. Add a `Type` column: `Income` or `Expense` on every row. For income rows, `Category` is the source (Salary, Rental...). Rows with Type `Transfer` are ignored.
+5b. Optional `Recurring` column: `Subscription`, `Recurring`, or blank. Optional `Frequency` column: `Monthly`, `Quarterly` or `Yearly` (Monthly if blank). Use the same `Description` each time a bill repeats.
+5c. For the gas and electricity charts use Category `Utilities` with Subcategory `Gas` or `Electricity`.
 6. Enter dates as `2026-12-02` and amounts as plain numbers (spending positive).
 
 Copy your **Sheet ID** from the address bar: it is the long text between `/d/` and `/edit`. Keep it for Step 4.
@@ -81,6 +85,10 @@ On GitHub open a file, click the pencil icon, edit, click **Commit changes**. Ve
 - Currency, number of months shown, colours: `public/js/config.js`
 - What the dashboard displays: `public/js/render.js`
 - Sheet columns it recognises: `public/js/parse.js`
+
+## Updating an existing deployment
+
+In your GitHub repo choose **Add file** > **Upload files**, drag in the new `public` and `api` folders, and click **Commit changes**. Same-named files are replaced and Vercel redeploys by itself. New files (`calc.js`, `charts.js`) are added.
 
 ## Troubleshooting
 

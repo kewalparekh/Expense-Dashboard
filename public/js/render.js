@@ -1,59 +1,81 @@
-// Draws the dashboard. Change the layout here.
-import { CONFIG } from './config.js';
+// The three pages: Overview, Income, Expenses. Change the layout here.
+import { CONFIG as C } from './config.js';
+import { addM, range, lastFull, monthly, series, avg, roll, recurring, forecast, sumBy } from './calc.js';
+import { line, bars, donut } from './charts.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const money = (n, d = 0) => n.toLocaleString(CONFIG.locale, { style: 'currency', currency: CONFIG.currency, minimumFractionDigits: d, maximumFractionDigits: d });
-const lbl = ym => new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1).toLocaleDateString(CONFIG.locale, { month: 'short', year: '2-digit' });
+const money = (n, d = 0) => n.toLocaleString(C.locale, { style: 'currency', currency: C.currency, minimumFractionDigits: d, maximumFractionDigits: d });
+const mShort = ym => new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1).toLocaleDateString(C.locale, { month: 'short', year: '2-digit' });
+const mLong = ym => new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1).toLocaleDateString(C.locale, { month: 'long', year: 'numeric' });
+const day = d => d.toLocaleDateString(C.locale, { month: 'short', day: 'numeric' });
 const opt = (v, t, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(t)}</option>`;
+const kpi = (l, v, s, col) => `<div class="kpi"><span>${l}</span><b${col ? ` style="color:${col}"` : ''}>${v}</b><small>${s || ''}</small></div>`;
+const panel = (t, b) => `<section class="panel"><h2>${t}</h2>${b}</section>`;
 
-export function view(app, { rows, extras }, S) {
-  if (!rows.length) { app.innerHTML = '<div class="panel empty">No transactions found.</div>'; return; }
-  const yms = [...new Set(rows.map(r => r.ym))].sort();
-  const f = rows.filter(r => (!S.from || r.ym >= S.from) && (!S.to || r.ym <= S.to) && Object.entries(S.filters).every(([k, v]) => !v || r.x[k] === v));
-  const k0 = r => S.group === 'category' ? r.cat : (r.x[S.group] || '(blank)');
-  const k1 = r => S.group === 'category' ? r.sub : r.cat;
-  let scope = f;
-  if (S.l1 != null) scope = scope.filter(r => k0(r) === S.l1);
-  if (S.l2 != null) scope = scope.filter(r => k1(r) === S.l2);
+const monthSelect = (D, S) => `<select id="month" aria-label="Month">${D.months.map(m => opt(m, mLong(m), m === S.month)).join('')}</select>`;
 
-  const months = [];
-  if (f.length) { const a = f.map(r => r.ym).sort(); let [y, m] = a[0].split('-').map(Number); const end = a[a.length - 1];
-    for (;;) { const k = y + '-' + String(m).padStart(2, '0'); months.push(k); if (k >= end) break; if (++m > 12) { m = 1; y++; } } }
-  const total = scope.reduce((s, r) => s + r.amt, 0), nm = Math.max(1, months.length);
-  const byM = {}; scope.forEach(r => byM[r.ym] = (byM[r.ym] || 0) + r.amt);
-  const top = Object.entries(byM).sort((a, b) => b[1] - a[1])[0];
+function breakdown(items, total, label, clickable) {
+  items = items.map((it, i) => ({ ...it, color: C.colors[Math.min(i, C.colors.length - 1)] }));
+  const tbl = `<table>` + items.map(it => `<tr${clickable ? ` class="go" data-k="${esc(it.k)}" tabindex="0"` : ''}><td><i class="sw" style="background:${it.color}"></i>${esc(it.k)}</td><td class="n">${money(it.v)}</td><td class="n" style="color:var(--mute)">${total ? Math.round(it.v / total * 100) : 0}%</td></tr>`).join('') + '</table>';
+  return `<div class="split">${donut(items, total, money, label)}${tbl}</div>`;
+}
 
-  const gk = S.l2 != null ? () => 'Spending' : (S.l1 == null ? k0 : k1);
-  const G = {}; scope.forEach(r => { const k = gk(r); (G[k] = G[k] || { t: 0, m: {} }); G[k].t += r.amt; G[k].m[r.ym] = (G[k].m[r.ym] || 0) + r.amt; });
-  const ord = Object.keys(G).sort((a, b) => G[b].t - G[a].t);
-  const col = {}; ord.forEach((k, i) => col[k] = CONFIG.colors[Math.min(i, CONFIG.colors.length - 1)]);
+function overview(D) {
+  const { rows } = D, end = lastFull(), inc = monthly(rows, 'income'), exp = monthly(rows, 'expense');
+  const m12 = range(addM(end, -11), end), ext = range(addM(end, -25), end), m24 = ext.slice(2);
+  const big = rows.filter(r => r.type === 'expense' && r.ym === end).sort((a, b) => b.amt - a.amt)[0], fc = forecast(rows, inc);
+  const k = '<div class="kpis">' + kpi('Avg income / month', money(avg(inc, 12)), 'last 12 months', C.income) + kpi('Avg expenses / month', money(avg(exp, 12)), 'last 12 months', C.expense) +
+    kpi('Biggest bill · ' + mShort(end), big ? money(big.amt) : '—', big ? esc(big.desc || big.sub || big.cat) : 'no data') +
+    kpi('Forecast income', money(fc.income), 'next month', C.income) + kpi('Forecast expenses', money(fc.expense), 'next month', C.expense) + '</div>';
+  const two = (m, a, b) => [{ name: 'Income', color: C.income, values: a }, { name: 'Expenses', color: C.expense, values: b }];
+  return k + panel('Monthly income and expenses', line({ labels: m12.map(mShort), series: two(m12, series(inc, m12), series(exp, m12)), fmt: money })) +
+    panel('3-month average · last 24 months', line({ labels: m24.map(mShort), series: two(m24, roll(series(inc, ext)).slice(2), roll(series(exp, ext)).slice(2)), fmt: money }));
+}
 
-  // chart (labels thin out on narrow screens)
-  const W = 720, H = 230, pb = 24, n = months.length, bw = (W - 10) / Math.max(n, 1);
-  const max = Math.max(1, ...months.map(m => scope.filter(r => r.ym === m).reduce((s, r) => s + r.amt, 0)));
-  const step = Math.ceil(n / (innerWidth < 560 ? 5 : 12));
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly spending">`;
-  months.forEach((m, i) => { let y = H - pb; const x = 5 + i * bw;
-    ord.forEach(k => { const v = Math.max(0, G[k].m[m] || 0), h = v / max * (H - pb - 10); if (h <= 0) return; y -= h;
-      svg += `<rect x="${x + bw * .15}" y="${y}" width="${bw * .7}" height="${h}" fill="${col[k]}"><title>${esc(k)} · ${lbl(m)} · ${money(v)}</title></rect>`; });
-    if (i % step === 0) svg += `<text x="${x + bw / 2}" y="${H - 7}" text-anchor="middle" font-size="${innerWidth < 560 ? 15 : 11}" fill="var(--mute)">${lbl(m)}</text>`; });
-  svg += '</svg>';
-  const legend = ord.slice(0, CONFIG.maxLegend).map(k => `<span><i class="sw" style="background:${col[k]}"></i>${esc(k)}</span>`).join('');
+function income(D, S) {
+  const { rows } = D, end = lastFull(), inc = monthly(rows, 'income'), ext = range(addM(end, -25), end), m24 = ext.slice(2);
+  if (!Object.keys(inc).length) return panel('Income', '<p class="hint">No income yet. Add rows with Type = Income (Category = the source, such as Salary).</p>');
+  const best = Object.entries(inc).sort((a, b) => b[1] - a[1])[0];
+  const k = '<div class="kpis">' + kpi('Avg income / month', money(avg(inc, 12)), 'last 12 months', C.income) + kpi('Best month', money(best[1]), mLong(best[0])) + kpi(mShort(S.month), money(inc[S.month] || 0), 'selected month', C.income) + '</div>';
+  const l = line({ labels: m24.map(mShort), series: [{ name: 'Income', color: C.income, values: series(inc, m24) }, { name: '3-month average', color: '#94a3b8', values: roll(series(inc, ext)).slice(2) }], fmt: money });
+  const T = sumBy(rows.filter(r => r.type === 'income' && r.ym === S.month), r => r.cat), items = Object.keys(T).sort((a, b) => T[b] - T[a]).map(k => ({ k, v: T[k] }));
+  const total = items.reduce((s, i) => s + i.v, 0);
+  return `<div class="ctl">${monthSelect(D, S)}</div>` + k + panel('Monthly income', l) + panel('Income by source · ' + mLong(S.month), items.length ? breakdown(items, total, 'income', false) : '<p class="hint">No income in this month.</p>');
+}
 
-  const crumb = `<p class="crumb"><a data-up="0">All spending</a>` + (S.l1 != null ? ` › ${S.l2 != null ? `<a data-up="1">${esc(S.l1)}</a>` : esc(S.l1)}` : '') + (S.l2 != null ? ` › ${esc(S.l2)}` : '') + '</p>';
-  const gl = S.l1 == null ? (S.group === 'category' ? 'Category' : S.group) : (S.group === 'category' ? 'Sub-category' : 'Category');
-  const table = S.l2 != null ? '' : `<div class="panel"><table><thead><tr><th>${esc(gl)}</th><th class="n">Total</th><th class="n hide-s">Avg / month</th><th class="hide-s">Share</th></tr></thead><tbody>` +
-    ord.map(k => `<tr class="go" data-k="${esc(k)}" tabindex="0"><td><i class="sw" style="background:${col[k]}"></i>${esc(k)}</td><td class="n">${money(G[k].t)}</td><td class="n hide-s">${money(G[k].t / nm)}</td><td class="hide-s"><div class="sh"><i style="width:${Math.max(0, G[k].t / total * 100)}%"></i></div></td></tr>`).join('') + '</tbody></table></div>';
-  const tx = S.l1 == null ? '' : `<div class="panel"><h2>Transactions</h2><table><tbody>` +
-    scope.slice().sort((a, b) => b.d - a.d).slice(0, 100).map(r => `<tr><td>${r.d.toLocaleDateString(CONFIG.locale)}</td><td>${esc(r.desc)}<br>${[r.cat, r.sub, ...Object.values(r.x)].filter(v => v && v !== '(no sub-category)').map(v => `<span class="tag">${esc(v)}</span>`).join('')}</td><td class="n">${money(r.amt, 2)}</td></tr>`).join('') +
-    `</tbody></table>${scope.length > 100 ? `<p class="st">Showing the latest 100 of ${scope.length}.</p>` : ''}</div>`;
+function listPanel(title, items, hint) {
+  const tot = items.reduce((s, x) => s + x.perMonth, 0);
+  return panel(title + (items.length ? `<em>${money(tot)} / month</em>` : ''), items.length ?
+    '<ul class="rows">' + items.map(x => `<li><div><b>${esc(x.name)}</b><small>${esc(x.cat)} · ${x.freq} · next ${day(x.next)}</small></div><span>${money(x.amt, 2)}</span></li>`).join('') + '</ul>' : `<p class="hint">${hint}</p>`);
+}
 
-  const fl = extras.map(h => { const vals = [...new Set(rows.map(r => r.x[h]).filter(Boolean))].sort();
-    return vals.length && vals.length <= 40 ? `<label>${esc(h)}<select data-f="${esc(h)}">${opt('', 'All', !S.filters[h])}${vals.map(v => opt(v, v, S.filters[h] === v)).join('')}</select></label>` : ''; }).join('');
-  const ctl = `<div class="ctl"><label>From<select id="from">${yms.map(m => opt(m, lbl(m), m === S.from)).join('')}</select></label>
-    <label>To<select id="to">${yms.map(m => opt(m, lbl(m), m === S.to)).join('')}</select></label>
-    <label>Group by<select id="grp">${opt('category', 'Category', S.group === 'category')}${extras.map(h => opt(h, h, S.group === h)).join('')}</select></label>${fl}</div>`;
+function utilities(rows) {
+  const ex = rows.filter(r => r.type === 'expense' && C.utilities.category.test(r.cat));
+  if (!ex.length) return panel('Gas and electricity', '<p class="hint">Use Category = Utilities with Subcategory = Gas or Electricity to see this chart.</p>');
+  const years = [...new Set(ex.map(r => r.d.getFullYear()))].sort().slice(-3), cols = C.yearColors.slice(-years.length);
+  const labels = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(C.locale, { month: 'short' }));
+  return C.utilities.items.map(it => {
+    const rs = ex.filter(r => it.re.test(r.sub) || it.re.test(r.desc));
+    const s = years.map((y, j) => ({ name: String(y), color: cols[j], values: labels.map((_, m) => rs.filter(r => r.d.getFullYear() === y && r.d.getMonth() === m).reduce((a, r) => a + r.amt, 0)) }));
+    return panel(it.name + ' by month', bars({ labels, series: s, fmt: money }));
+  }).join('');
+}
 
-  app.innerHTML = ctl + `<div class="stats"><div class="stat"><b>${money(total)}</b><span>Total spent</span></div><div class="stat"><b>${money(total / nm)}</b><span>Average per month (${nm} mo)</span></div><div class="stat"><b>${scope.length}</b><span>Transactions</span></div><div class="stat"><b>${top ? money(top[1]) : '—'}</b><span>Highest month${top ? ' · ' + lbl(top[0]) : ''}</span></div></div>` +
-    (f.length ? `<div class="panel">${crumb}${svg}<div class="leg">${legend}${ord.length > CONFIG.maxLegend ? '<span>+ more in the table</span>' : ''}</div></div>${table}${tx}` : '<div class="panel empty">No transactions in this range.</div>');
+function expenses(D, S) {
+  const { rows, extras } = D, k0 = r => S.group === 'category' ? r.cat : (r.x[S.group] || '(blank)'), k1 = r => S.group === 'category' ? r.sub : r.cat;
+  let sc = rows.filter(r => r.type === 'expense' && r.ym === S.month);
+  if (S.l1 != null) sc = sc.filter(r => k0(r) === S.l1);
+  const T = sumBy(sc, S.l1 == null ? k0 : k1), items = Object.keys(T).sort((a, b) => T[b] - T[a]).map(k => ({ k, v: T[k] })), total = items.reduce((s, i) => s + i.v, 0);
+  const ctl = `<div class="ctl">${monthSelect(D, S)}<select id="grp" aria-label="Group by">${opt('category', 'By category', S.group === 'category')}${extras.map(h => opt(h, 'By ' + h, S.group === h)).join('')}</select></div>`;
+  const crumb = S.l1 != null ? `<p class="crumb"><a data-up="1">All</a> › ${esc(S.l1)}</p>` : '';
+  const pie = panel('Expenses · ' + mLong(S.month), crumb + (items.length ? breakdown(items, total, 'spent', S.l1 == null) : '<p class="hint">No expenses in this month.</p>'));
+  const tx = S.l1 == null ? '' : panel('Transactions', '<table>' + sc.slice().sort((a, b) => b.d - a.d).slice(0, 100).map(r => `<tr><td>${day(r.d)}</td><td>${esc(r.desc)}<br>${[r.cat, r.sub, ...Object.values(r.x)].filter(v => v && v !== '(no sub-category)').map(v => `<span class="tag">${esc(v)}</span>`).join('')}</td><td class="n">${money(r.amt, 2)}</td></tr>`).join('') + '</table>');
+  const rec = recurring(rows);
+  return ctl + pie + tx + listPanel('Subscriptions', rec.filter(x => x.rec === 'sub'), 'Mark rows as Subscription in the Recurring column.') +
+    listPanel('Recurring expenses', rec.filter(x => x.rec === 'rec'), 'Mark rows as Recurring in the Recurring column.') + utilities(rows);
+}
+
+export function view(app, D, S) {
+  if (!D.rows.length) { app.innerHTML = '<section class="panel"><p class="hint">No transactions found.</p></section>'; return; }
+  app.innerHTML = { overview, income, expenses }[S.page](D, S);
 }

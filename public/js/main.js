@@ -44,7 +44,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr.go')) e.target.click(); });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'month') { S.month = t.value; S.l1 = null; } else if (t.id === 'grp') { S.group = t.value; S.l1 = null; } else return;
+  if (t.id === 'month') { S.month = t.value; S.l1 = null; } else if (t.id === 'grp') { S.group = t.value; S.l1 = null; } else if (t.id === 'calMonth') { S.cal = t.value; } else return;
   draw();
 });
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => D.rows.length && draw(), 200); });

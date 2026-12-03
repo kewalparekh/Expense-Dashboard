@@ -25,9 +25,24 @@ export function recurring(rows) {
   Object.values(g).forEach(r => {
     if ((now - r.d) / 864e5 > CONFIG.activeDays[r.freq]) return;
     const fm = FM[r.freq];
-    out.push({ name: r.desc || r.sub || r.cat, cat: r.cat, amt: r.amt, freq: r.freq, rec: r.rec, perMonth: r.amt / fm, next: new Date(r.d.getFullYear(), r.d.getMonth() + fm, r.d.getDate()) });
+    out.push({ name: r.desc || r.sub || r.cat, cat: r.cat, amt: r.amt, freq: r.freq, rec: r.rec, perMonth: r.amt / fm, last: r.d, next: new Date(r.d.getFullYear(), r.d.getMonth() + fm, r.d.getDate()) });
   });
   return out.sort((a, b) => a.next - b.next);
+}
+
+// same day of the month n months after d, clamped to the month's last day (Jan 31 + 1 month = Feb 28)
+const addMonthsKeepDay = (d, n) => { const y = d.getFullYear(), m = d.getMonth() + n; return new Date(y, m, Math.min(d.getDate(), new Date(y, m + 1, 0).getDate())); };
+// every charge of the recurring items that falls between from and to (inclusive), soonest first
+export function upcoming(items, from, to) {
+  const out = [];
+  items.forEach(x => {
+    for (let k = 1; ; k++) {
+      const d = addMonthsKeepDay(x.last, FM[x.freq] * k);
+      if (d > to) break;
+      if (d >= from) out.push({ ...x, date: d });
+    }
+  });
+  return out.sort((a, b) => a.date - b.date);
 }
 
 // next month: income = 3-month average; expenses = recurring items + 3-month average of everything else

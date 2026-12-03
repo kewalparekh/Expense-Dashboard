@@ -1,4 +1,4 @@
-:root{--ink:#1f2937;--mute:#8a94a6;--line:#eceff3;--acc:#6366f1;--soft:#f6f7fb}
+:root{--ink:#1f2937;--mute:#8a94a6;--line:#eceff3;--acc:#6366f1;--soft:#f6f7fb;--exp:#fb7185}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:#fff;color:var(--ink);font:300 15px/1.5 "Outfit",system-ui,sans-serif;
@@ -37,6 +37,18 @@ tr.go{cursor:pointer}tr.go:hover,tr.go:focus-visible{background:var(--soft)}
 .rows li:last-child{border:0}.rows b{font-weight:400;display:block}.rows small{color:var(--mute);font-size:12px}.rows span{white-space:nowrap}
 .tag{display:inline-block;font-size:11px;background:var(--soft);border-radius:999px;padding:1px 8px;margin:2px 4px 0 0;color:var(--mute)}
 .hint{color:var(--mute);margin:0}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal-h{font-size:11px;color:var(--mute);text-align:center;letter-spacing:.04em;padding-bottom:4px}
+.cal-d{min-width:0;min-height:52px;border:1px solid var(--line);border-radius:10px;padding:5px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;overflow:hidden}
+.cal-d.empty{border-color:transparent}
+.cal-d.has{background:var(--soft)}
+.cal-d.today{border-color:var(--acc)}
+.cal-n{font-size:12px;color:var(--mute);line-height:1.2}
+.cal-d.today .cal-n{color:var(--acc);font-weight:400}
+.cal-dot{display:block;width:6px;height:6px;border-radius:50%;background:var(--exp);margin-top:2px}
+.cal-amt,.cal-chip{display:none;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-amt{font-size:12px;font-weight:400}
+.cal-chip{font-size:11px;color:var(--mute)}
 .gate{position:fixed;inset:0;background:#fff;display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
 .gate[hidden]{display:none}.gate .panel{width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px;overflow:visible}
 @media (max-width:639px){
@@ -48,4 +60,5 @@ tr.go{cursor:pointer}tr.go:hover,tr.go:focus-visible{background:var(--soft)}
 @media (min-width:640px){
  .kpis{grid-template-columns:repeat(5,1fr)}.kpi b{font-size:26px}
  .split{grid-template-columns:230px 1fr}.panel{padding:20px}main{padding-bottom:40px}
+ .cal{gap:6px}.cal-d{min-height:96px;padding:8px}.cal-dot{display:none}.cal-amt{display:block;font-size:13px}.cal-chip{display:block}
 }

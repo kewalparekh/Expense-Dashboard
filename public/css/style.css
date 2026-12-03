@@ -6,7 +6,7 @@ body{margin:0;background:#fff;color:var(--ink);font:300 15px/1.5 "Outfit",system
 .top,.st,main{max-width:1040px;margin-left:auto;margin-right:auto;padding-left:16px;padding-right:16px}
 .top{display:flex;align-items:center;justify-content:space-between;padding-top:16px;gap:12px}
 h1{font-size:22px;font-weight:200;letter-spacing:.04em;margin:0}
-h2{font-size:12px;font-weight:400;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:0 0 12px}
+h2{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);margin:0 0 12px}
 h2 em{font-style:normal;color:var(--ink);letter-spacing:0;text-transform:none;font-size:14px;margin-left:8px}
 button,select,input{font:inherit;font-weight:300;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 16px;min-height:38px}
 button{cursor:pointer}button:hover{background:var(--soft)}button.p{background:var(--acc);border-color:var(--acc);color:#fff}

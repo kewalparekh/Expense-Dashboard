@@ -1,6 +1,6 @@
-// The three pages: Overview, Income, Expenses. Change the layout here.
+// The four pages: Overview, Income, Expenses, Upcoming. Change the layout here.
 import { CONFIG as C } from './config.js';
-import { addM, range, lastFull, monthly, series, avg, roll, recurring, forecast, sumBy } from './calc.js';
+import { addM, range, lastFull, ymOf, monthly, series, avg, roll, recurring, upcoming, forecast, sumBy } from './calc.js';
 import { line, bars, donut } from './charts.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -75,7 +75,35 @@ function expenses(D, S) {
     listPanel('Recurring expenses', rec.filter(x => x.rec === 'rec'), 'Mark rows as Recurring in the Recurring column.') + utilities(rows);
 }
 
+function upcomingPage(D, S) {
+  const all = recurring(D.rows), now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const months = range(ymOf(now), addM(ymOf(now), 11)), ym = months.includes(S.cal) ? S.cal : months[0];
+  const ctl = `<div class="ctl"><select id="calMonth" aria-label="Month">${months.map(m => opt(m, mLong(m), m === ym)).join('')}</select></div>`;
+  if (!all.length) return ctl + panel('Upcoming recurring expenses', '<p class="hint">Mark rows as Recurring or Subscription in the Recurring column to see them here.</p>');
+
+  const first = new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1), lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+  const items = upcoming(all, first < today ? today : first, lastDay), total = items.reduce((s, x) => s + x.amt, 0), next = items[0];
+  const byDay = {};
+  items.forEach(x => { const n = x.date.getDate(); byDay[n] = byDay[n] || []; byDay[n].push(x); });
+
+  const k = '<div class="kpis">' + kpi('Due in ' + mShort(ym), money(total), `${items.length} charge${items.length === 1 ? '' : 's'}`, C.expense) +
+    kpi('Next due', next ? day(next.date) : '—', next ? esc(next.name) : 'nothing due this month') +
+    kpi('Monthly equivalent', money(all.reduce((s, x) => s + x.perMonth, 0)), 'all recurring items') + '</div>';
+
+  const heads = Array.from({ length: 7 }, (_, i) => `<div class="cal-h">${new Date(2024, 0, 7 + i).toLocaleDateString(C.locale, { weekday: 'short' })}</div>`).join('');
+  const blanks = '<div class="cal-d empty" aria-hidden="true"></div>'.repeat(first.getDay());
+  const days = Array.from({ length: lastDay.getDate() }, (_, i) => {
+    const n = i + 1, list = byDay[n] || [], sum = list.reduce((s, x) => s + x.amt, 0), isToday = +new Date(first.getFullYear(), first.getMonth(), n) === +today;
+    const detail = list.length ? `<i class="cal-dot"></i><b class="cal-amt">${money(sum)}</b>` + list.slice(0, 2).map(x => `<span class="cal-chip">${esc(x.name)}</span>`).join('') + (list.length > 2 ? `<span class="cal-chip">+${list.length - 2} more</span>` : '') : '';
+    return `<div class="cal-d${list.length ? ' has' : ''}${isToday ? ' today' : ''}"><span class="cal-n">${n}</span>${detail}</div>`;
+  }).join('');
+
+  const agenda = items.length ? '<ul class="rows">' + items.map(x => `<li><div><b>${esc(x.name)}</b><small>${day(x.date)} · ${esc(x.cat)} · ${x.freq}</small></div><span>${money(x.amt, 2)}</span></li>`).join('') + '</ul>' : `<p class="hint">Nothing recurring is due in ${mLong(ym)}.</p>`;
+
+  return ctl + k + panel('Calendar · ' + mLong(ym), `<div class="cal">${heads}${blanks}${days}</div>`) + panel('Coming up', agenda);
+}
+
 export function view(app, D, S) {
   if (!D.rows.length) { app.innerHTML = '<section class="panel"><p class="hint">No transactions found.</p></section>'; return; }
-  app.innerHTML = { overview, income, expenses }[S.page](D, S);
+  app.innerHTML = { overview, income, expenses, upcoming: upcomingPage }[S.page](D, S);
 }

@@ -6,8 +6,8 @@ const small = () => innerWidth < 560;
 const legend = s => `<div class="leg">${s.map(x => `<span><i class="sw" style="background:${x.color}"></i>${esc(x.name)}</span>`).join('')}</div>`;
 
 function frame(W, H, L, R, T, B, max, fs) {
-  let g = `<g font-size="${fs}" fill="#8a94a6" font-weight="300">`;
-  for (let i = 0; i <= 4; i++) { const y = T + (H - T - B) * (1 - i / 4); g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#eceff3"/><text x="${L - 6}" y="${y + fs / 3}" text-anchor="end">${compact(max * i / 4)}</text>`; }
+  let g = `<g font-size="${fs}" fill="#94a3b8" font-weight="400">`;
+  for (let i = 0; i <= 4; i++) { const y = T + (H - T - B) * (1 - i / 4); g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#263553"/><text x="${L - 6}" y="${y + fs / 3}" text-anchor="end">${compact(max * i / 4)}</text>`; }
   return g;
 }
 
@@ -46,5 +46,5 @@ export function donut(items, total, fmt, label) {
     g += `<circle data-k="${esc(it.k)}" cx="100" cy="100" r="${r}" fill="none" stroke="${it.color}" stroke-width="18" stroke-dasharray="${Math.max(0, len - 1.5).toFixed(2)} ${c.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 100 100)"><title>${esc(it.k)} · ${fmt(it.v)}</title></circle>`;
     off += len;
   });
-  return `<svg class="donut" viewBox="0 0 200 200" role="img"><circle cx="100" cy="100" r="${r}" fill="none" stroke="#eceff3" stroke-width="18"/>${g}<text x="100" y="102" text-anchor="middle" font-size="22" font-weight="200" fill="#1f2937">${fmt(total)}</text><text x="100" y="122" text-anchor="middle" font-size="10" fill="#8a94a6">${esc(label)}</text></svg>`;
+  return `<svg class="donut" viewBox="0 0 200 200" role="img"><circle cx="100" cy="100" r="${r}" fill="none" stroke="#263553" stroke-width="18"/>${g}<text x="100" y="102" text-anchor="middle" font-size="22" font-weight="500" fill="#f8fafc">${fmt(total)}</text><text x="100" y="122" text-anchor="middle" font-size="10" fill="#94a3b8">${esc(label)}</text></svg>`;
 }

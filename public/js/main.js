@@ -3,6 +3,7 @@ import { getKey, setKey, clearKey, fetchValues } from './api.js';
 import { parse, sampleValues } from './parse.js';
 import { lastFull } from './calc.js';
 import { view } from './render.js';
+import { mount } from './importer.js';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -10,7 +11,7 @@ let D = { rows: [], extras: [], months: [] }, S = { page: 'overview', month: '',
 const say = (m, err) => { const s = $('#status'); s.textContent = m; s.className = 'st' + (err ? ' err' : ''); };
 function draw() {
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.page === S.page));
-  view(app, D, S);
+  if (S.page === 'import') mount(app, D, { reload: load }); else view(app, D, S);
 }
 function setData(d) {
   D = { ...d, months: [...new Set(d.rows.map(r => r.ym))].sort().reverse() };

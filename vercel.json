@@ -1,1 +1,1 @@
-{ "outputDirectory": "public" }
+{ "outputDirectory": "public", "functions": { "api/import.js": { "maxDuration": 60 } } }

@@ -5,6 +5,7 @@ import { lastFull } from './calc.js';
 import { view } from './render.js';
 import { mount } from './importer.js';
 import { mountBudget, resetBudget } from './budget.js';
+import { mountReview } from './review.js';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -14,7 +15,8 @@ function draw() {
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.page === S.page));
   if (S.page === 'import') mount(app, D, { reload: load });
   else if (S.page === 'budget') mountBudget(app, D);
-  else view(app, D, S);
+  else if (S.page === 'review') mountReview(app, D, { reload: load });
+  else view(app, D, S, () => { if (S.page === 'overview') view(app, D, S); });
 }
 function setData(d) {
   D = { ...d, months: [...new Set(d.rows.map(r => r.ym))].sort().reverse() };
@@ -40,8 +42,8 @@ $('#refresh').onclick = load;
 $('#lock').onclick = () => { clearKey(); resetBudget(); D = { rows: [], extras: [], months: [] }; app.innerHTML = ''; say(''); gate(); };
 
 document.addEventListener('click', e => {
-  const nav = e.target.closest('#nav button');
-  if (nav) { S.page = nav.dataset.page; S.l1 = null; scrollTo(0, 0); return draw(); }
+  const nav = e.target.closest('#nav button, [data-goto]');
+  if (nav) { S.page = nav.dataset.page || nav.dataset.goto; S.l1 = null; scrollTo(0, 0); return draw(); }
   if (e.target.closest('[data-up]')) { S.l1 = null; return draw(); }
   const k = e.target.closest('[data-k]');
   if (k && k.closest('[data-drill]')) { S.l1 = k.dataset.k; draw(); }
@@ -49,7 +51,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr.go')) e.target.click(); });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'month') { S.month = t.value; S.l1 = null; } else if (t.id === 'from' || t.id === 'to') { S[t.id] = t.value; S.l1 = null; } else if (t.id === 'grp') { S.group = t.value; S.l1 = null; } else if (t.id === 'calMonth') { S.cal = t.value; } else return;
+  if (t.id === 'month') { S.month = t.value; S.l1 = null; } else if (t.id === 'from' || t.id === 'to') { S[t.id] = t.value; S.l1 = null; } else if (t.id === 'grp') { S.group = t.value; S.l1 = null; } else if (t.id === 'tcat') { S.tcat = t.value; S.tsub = ''; } else if (t.id === 'tsub') { S.tsub = t.value; } else if (t.id === 'calMonth') { S.cal = t.value; } else return;
   draw();
 });
 // redraw only when the width changes, so opening a phone keyboard does not reset what you are typing

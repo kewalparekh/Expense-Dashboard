@@ -2,6 +2,7 @@
 import { CONFIG as C } from './config.js';
 import { addM, range, lastFull, ymOf, monthly, series, avg, roll, recurring, upcoming, forecast, sumBy } from './calc.js';
 import { line, bars, donut } from './charts.js';
+import { alerts, savings, trend, planner } from './insights.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = (n, d = 0) => n.toLocaleString(C.locale, { style: 'currency', currency: C.currency, minimumFractionDigits: d, maximumFractionDigits: d });
@@ -20,7 +21,7 @@ function breakdown(items, total, label, clickable) {
   return `<div class="split"${clickable ? ' data-drill' : ''}>${donut(items, total, money, label)}${tbl}</div>`;
 }
 
-function overview(D) {
+function overview(D, S, redraw) {
   const { rows } = D, end = lastFull(), inc = monthly(rows, 'income'), exp = monthly(rows, 'expense');
   const m12 = range(addM(end, -11), end), ext = range(addM(end, -25), end), m24 = ext.slice(2);
   const big = rows.filter(r => r.type === 'expense' && r.ym === end).sort((a, b) => b.amt - a.amt)[0], fc = forecast(rows, inc);
@@ -28,7 +29,7 @@ function overview(D) {
     kpi('Biggest bill · ' + mShort(end), big ? money(big.amt) : '—', big ? esc(big.desc || big.sub || big.cat) : 'no data') +
     kpi('Forecast income', money(fc.income), 'next month', C.income) + kpi('Forecast expenses', money(fc.expense), 'next month', C.expense) + '</div>';
   const two = (m, a, b) => [{ name: 'Income', color: C.income, values: a }, { name: 'Expenses', color: C.expense, values: b }];
-  return k + panel('Monthly income and expenses', line({ labels: m12.map(mShort), series: two(m12, series(inc, m12), series(exp, m12)), fmt: money })) +
+  return k + alerts(D, redraw) + savings(D) + panel('Monthly income and expenses', line({ labels: m12.map(mShort), series: two(m12, series(inc, m12), series(exp, m12)), fmt: money })) +
     panel('3-month average · last 24 months', line({ labels: m24.map(mShort), series: two(m24, roll(series(inc, ext)).slice(2), roll(series(exp, ext)).slice(2)), fmt: money }));
 }
 
@@ -96,7 +97,7 @@ function expenses(D, S) {
   const k = '<div class="kpis">' + kpi('Total spent', money(total), period, C.expense) + kpi('Average / month', money(total / months), `${months} month${months === 1 ? '' : 's'}`, C.expense) + '</div>';
   const pie = panel('Expenses · ' + period, (S.l1 != null ? crumbTo(S.l1) : '') + (items.length ? breakdown(items, total, 'spent', S.l1 == null) : '<p class="hint">No expenses in this period.</p>'));
   const rec = recurring(rows);
-  return ctl + k + pie + (S.l1 == null ? '' : txPanel(sc)) + listPanel('Subscriptions', rec.filter(x => x.rec === 'sub'), 'Mark rows as Subscription in the Recurring column.') +
+  return ctl + k + pie + (S.l1 == null ? '' : txPanel(sc)) + trend(D, S) + listPanel('Subscriptions', rec.filter(x => x.rec === 'sub'), 'Mark rows as Subscription in the Recurring column.') +
     listPanel('Recurring expenses', rec.filter(x => x.rec === 'rec'), 'Mark rows as Recurring in the Recurring column.') + utilities(rows);
 }
 
@@ -104,7 +105,7 @@ function upcomingPage(D, S) {
   const all = recurring(D.rows), now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const months = range(ymOf(now), addM(ymOf(now), 11)), ym = months.includes(S.cal) ? S.cal : months[0];
   const ctl = `<div class="ctl"><select id="calMonth" aria-label="Month">${months.map(m => opt(m, mLong(m), m === ym)).join('')}</select></div>`;
-  if (!all.length) return ctl + panel('Upcoming recurring expenses', '<p class="hint">Mark rows as Recurring or Subscription in the Recurring column to see them here.</p>');
+  if (!all.length) return ctl + panel('Upcoming recurring expenses', '<p class="hint">Mark rows as Recurring or Subscription in the Recurring column to see them here.</p>') + planner(D);
 
   const first = new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1), lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0);
   const items = upcoming(all, first < today ? today : first, lastDay), total = items.reduce((s, x) => s + x.amt, 0), next = items[0];
@@ -125,10 +126,10 @@ function upcomingPage(D, S) {
 
   const agenda = items.length ? '<ul class="rows">' + items.map(x => `<li><div><b>${esc(x.name)}</b><small>${day(x.date)} · ${esc(x.cat)} · ${x.freq}</small></div><span>${money(x.amt, 2)}</span></li>`).join('') + '</ul>' : `<p class="hint">Nothing recurring is due in ${mLong(ym)}.</p>`;
 
-  return ctl + k + panel('Calendar · ' + mLong(ym), `<div class="cal">${heads}${blanks}${days}</div>`) + panel('Coming up', agenda);
+  return ctl + k + panel('Calendar · ' + mLong(ym), `<div class="cal">${heads}${blanks}${days}</div>`) + panel('Coming up', agenda) + planner(D);
 }
 
-export function view(app, D, S) {
+export function view(app, D, S, redraw) {
   if (!D.rows.length) { app.innerHTML = '<section class="panel"><p class="hint">No transactions found.</p></section>'; return; }
-  app.innerHTML = { overview, income, expenses, upcoming: upcomingPage }[S.page](D, S);
+  app.innerHTML = { overview, income, expenses, upcoming: upcomingPage }[S.page](D, S, redraw);
 }

@@ -21,6 +21,8 @@ The Google key stays on Vercel's servers. The page is protected by an access key
 | `public/js/charts.js` | The line, bar and donut charts |
 | `public/js/render.js` | Overview, Income, Expenses and Upcoming pages |
 | `public/js/budget.js` | Budget page |
+| `public/js/insights.js` | Alerts, savings rate, trend chart, yearly bill planner |
+| `public/js/review.js`, `api/review.js` | Review queue for uncategorized rows |
 | `api/budget.js` | Saves budgets to a `Budget` tab in the sheet (needs **Editor** access) |
 | `public/js/main.js` | Filters, drill-down, login |
 

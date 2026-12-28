@@ -20,3 +20,4 @@ export const postImport = body => call('/api/import', { method: 'POST', headers:
 
 export const fetchBudget = async () => (await call('/api/budget', { headers: { 'x-access-key': getKey() } })).rows;
 export const postBudget = body => call('/api/budget', { method: 'POST', headers: { 'content-type': 'application/json', 'x-access-key': getKey() }, body: JSON.stringify(body) });
+export const postReview = body => call('/api/review', { method: 'POST', headers: { 'content-type': 'application/json', 'x-access-key': getKey() }, body: JSON.stringify(body) });

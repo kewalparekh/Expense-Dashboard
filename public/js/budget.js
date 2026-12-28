@@ -9,11 +9,19 @@ const mShort = ym => new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1).toLocaleDate
 const mLong = ym => new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1).toLocaleDateString(C.locale, { month: 'long', year: 'numeric' });
 const sum = a => a.reduce((s, v) => s + v, 0);
 
-const B = { saved: null, loading: false, month: '', edits: {}, closed: new Set(), msg: '', err: '', busy: false };
+const B = { saved: null, failed: false, waiting: null, loading: false, month: '', edits: {}, closed: new Set(), msg: '', err: '', busy: false };
 let host = null, data = null, model = null, wired = false;
 const sample = () => new URLSearchParams(location.search).has('sample');
 
-export function resetBudget() { B.saved = null; B.edits = {}; B.msg = B.err = ''; }
+// saved budget rows for a month; null while loading (then `ready` is called). Used by the Overview alerts.
+export function budgetFor(month, ready) {
+  if (B.saved !== null) return B.saved.filter(r => r.month === month);
+  if (B.failed || sample()) return [];
+  B.waiting = ready; load();
+  return null;
+}
+
+export function resetBudget() { B.failed = false; B.saved = null; B.edits = {}; B.msg = B.err = ''; }
 
 const keyOf = (type, cat, sub) => type + '|' + cat + '|' + sub;
 const savedFor = month => new Map((B.saved || []).filter(r => r.month === month).map(r => [keyOf(r.type, r.cat, r.sub), r.amount]));
@@ -115,8 +123,10 @@ async function load() {
   if (B.loading) return;
   B.loading = true; B.err = '';
   try { B.saved = sample() ? [] : await fetchBudget(); B.month = B.month || defaultMonth(); }
-  catch (e) { B.err = e.code === 401 ? 'Wrong access key. Tap Lock, then enter it again.' : e.message; }
-  B.loading = false; redraw();
+  catch (e) { B.failed = true; B.err = e.code === 401 ? 'Wrong access key. Tap Lock, then enter it again.' : e.message; }
+  B.loading = false;
+  const ready = B.waiting; B.waiting = null; if (ready) ready();
+  redraw();
 }
 
 async function save() {
@@ -144,7 +154,7 @@ function wire() {
     if (a === 'tog') { if (!B.closed.delete(k.dataset.id)) B.closed.add(k.dataset.id); draw(); }
     else if (a === 'save') save();
     else if (a === 'fill') { B.edits[model.month] = Object.fromEntries(model.list.map(i => [i.key, Math.max(0, Math.round(i.avg))])); B.msg = B.err = ''; draw(); }
-    else if (a === 'retry') { load(); draw(); }
+    else if (a === 'retry') { B.failed = false; load(); draw(); }
   });
 }
 

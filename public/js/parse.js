@@ -42,12 +42,13 @@ export function parse(values) {
   const used = new Set(Object.values(ix).filter(i => i >= 0));
   const ex = H.map((h, i) => ({ h, i })).filter(o => o.h && !used.has(o.i));
   const hasType = ix.type >= 0, rows = [];
-  for (const r of values.slice(1)) {
+  for (const [i, r] of values.slice(1).entries()) {
     const d = toDate(r[ix.date]), a = toAmount(r[ix.amt]); if (!d || a === null) continue;
     const t = hasType ? str(r[ix.type]).toLowerCase() : 'expense';
     if (CONFIG.ignoreTypes.test(t)) continue;
     const x = {}; ex.forEach(o => x[o.h] = str(r[o.i]));
     rows.push({
+      row: i + 2, // line number in the sheet, used by the Review queue
       d, ym: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'),
       type: /income|deposit|salary/.test(t) ? 'income' : 'expense',
       desc: ix.desc >= 0 ? str(r[ix.desc]) : '', amt: hasType ? Math.abs(a) : a,
